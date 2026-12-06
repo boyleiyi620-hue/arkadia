@@ -2,6 +2,8 @@
 
 Yapay zekâ destekli **akademik araştırma ve yazım stüdyosu**. Kaynak bulur, PDF okur, literatürü analiz eder ve makaleyi bölüm bölüm yazar.
 
+**Canlı uygulama:** https://arkadia-ai.vercel.app
+
 ## Özellikler
 
 - **Akademik kaynak keşfi:** OpenAlex, Semantic Scholar, arXiv ve Crossref üzerinden tek sorguda paralel arama; atıf sayısına göre sıralama ve mükerrer filtreleme.
