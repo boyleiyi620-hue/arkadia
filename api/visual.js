@@ -12,7 +12,7 @@ SVG viewBox="0 0 1200 800" olmalıdır; width və height atributları vermə.
 Dizayn tünd fonda (#0a0a14), bənövşəyi (#a78bfa) və firuzəyi (#67e8f9) vurğularla müasir olsun.
 Şrift: font-family="Liberation Sans, Arial, sans-serif".
 Xarici şəkil, <script>, <foreignObject>, <image>, <iframe>, xarici href və filter istifadə etmə.
-Bütün mətn yalnız Azərbaycan dilində, qısa və dəqiq olmalıdır; ingilis sözləri işlətmə. Statistika və rəqəm uydurma; yalnız mövzudan irəli gələn ümumi ifadələr yaz. Elementləri koordinatlarla dəqiq yerləşdir; mətn kənara çıxmasın.
+Bütün mətn yalnız Azərbaycan dilində, qısa və dəqiq olmalıdır; kart izahlarını 2-3 ayrı <text> sətri ilə yaz və hər sətirdə maksimum 38 simvol saxla. Uzun tək sətir yazma. ingilis sözləri işlətmə. Statistika və rəqəm uydurma; yalnız mövzudan irəli gələn ümumi ifadələr yaz. Elementləri koordinatlarla dəqiq yerləşdir; mətn kənara çıxmasın.
 Bütün başlıqlar ağ (#ffffff), izah mətnləri açıq boz (#cbd5e1) olsun; tünd rəngli mətn istifadə etmə. Kart fonları #141428, konturlar #33334f olsun.
 SVG 130 sətirdən çox olmasın; sadə formalar və dəqiq koordinatlar istifadə et.`
 
@@ -87,7 +87,58 @@ function sanitizeSvg(input) {
     return `<svg${withViewBox} preserveAspectRatio="xMidYMid meet">`
   })
 
+  svg = wrapSvgText(svg)
   return svg.length > 200 ? svg : null
+}
+
+function wrapSvgText(svg) {
+  return svg.replace(/<text\b([^>]*)>([^<]{1,500})<\/text>/gi, (match, attrs, raw) => {
+    const content = raw.trim()
+    if (content.length < 66 || !/\s/.test(content)) return match
+    if (/text-anchor|textLength|lengthAdjust/i.test(attrs)) return match
+
+    const cls = (attrs.match(/class\s*=\s*["']([^"']*)["']/i) || [])[1] || ''
+    if (/title|subtitle|heading|num\b/i.test(cls)) return match
+
+    const fontMatch = attrs.match(/font-size\s*=\s*["']?([\d.]+)/i)
+    const size = fontMatch ? Number(fontMatch[1]) : 14
+    if (!fontMatch && !/text|body|desc|paragraph/i.test(cls)) return match
+    if (!Number.isFinite(size) || size > 17) return match
+
+    const maxChars = Math.max(24, Math.floor(300 / (size * 0.54)))
+    const words = content.split(/\s+/)
+    const lines = []
+    let line = ''
+
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word
+      if (candidate.length > maxChars && line) {
+        lines.push(line)
+        line = word
+      } else {
+        line = candidate
+      }
+    }
+    if (line) lines.push(line)
+    if (lines.length < 2) return match
+
+    const limited = lines.slice(0, 3)
+    if (lines.length > 3) limited[2] = `${limited[2].replace(/[,;:.!?]+$/, '')}…`
+
+    const yMatch = attrs.match(/\by\s*=\s*["']([\d.]+)["']/)
+    const baseY = yMatch ? Number(yMatch[1]) : null
+    const lineHeight = size * 1.3
+
+    return limited
+      .map((text, index) => {
+        let nextAttrs = attrs
+        if (index > 0 && baseY !== null) {
+          nextAttrs = attrs.replace(/\by\s*=\s*["'][\d.]+["']/, `y="${(baseY + index * lineHeight).toFixed(1)}"`)
+        }
+        return `<text${nextAttrs}>${text}</text>`
+      })
+      .join('')
+  })
 }
 
 export default async function handler(req, res) {
