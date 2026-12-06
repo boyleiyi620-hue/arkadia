@@ -22,7 +22,7 @@ export default async function handler(req, res) {
     return
   }
   if (req.method !== 'POST') {
-    json(res, 405, { error: 'Yalnızca POST sorğusu dəstəklənir.' })
+    json(res, 405, { error: 'Yalnız POST sorğusu dəstəklənir.' })
     return
   }
 
