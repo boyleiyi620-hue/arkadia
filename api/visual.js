@@ -40,8 +40,8 @@ MÖVZU: ${topic}
 İNFOQRAFİK TƏLƏBLƏRİ:
 - Yuxarıda başlıq və bir cümləlik alt başlıq.
 - Məzmunu 4 kartda (2x2 şəbəkə) və ya 4 mərhələli üfüqi axında göstər.
-- Hər kartda nömrə dairəsi, qısa başlıq və 1 cümlə izah.
-- Sadə həndəsi formalar, aydın boşluqlar və oxunaqlı ölçülər istifadə et.
+- Hər kartda yalnız nömrə dairəsi, qısa başlıq və 1 cümlə izah olsun; əlavə alt qeyd, etiket və ikinci mətn sətri yazma.
+- Sadə həndəsi formalar, aydın boşluqlar və oxunaqlı ölçülər istifadə et; kart mətnləri minimum 14px olsun.
 - Vizual olaraq tarazlı, akademik və müasir görünsün.`
 }
 

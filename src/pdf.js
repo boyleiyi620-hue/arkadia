@@ -53,8 +53,8 @@ function loadFonts() {
   return fontPromise
 }
 
-async function createDoc() {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
+async function createDoc(orientation = 'portrait') {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation, compress: true })
   const fonts = await loadFonts()
   doc.addFileToVFS('ArkadiaSans-Regular.ttf', fonts.regular)
   doc.addFont('ArkadiaSans-Regular.ttf', FONT, 'normal')
@@ -80,12 +80,14 @@ function cleanInline(text) {
 function decorate(doc, subtitle) {
   const total = doc.getNumberOfPages()
   const date = formatDateAz()
+  const width = doc.internal.pageSize.getWidth()
+  const height = doc.internal.pageSize.getHeight()
 
   for (let i = 1; i <= total; i++) {
     doc.setPage(i)
     doc.setDrawColor(...LINE)
     doc.setLineWidth(0.2)
-    doc.line(PAGE.ml, 15, PAGE.w - PAGE.mr, 15)
+    doc.line(PAGE.ml, 15, width - PAGE.mr, 15)
 
     doc.setFont(FONT, 'bold')
     doc.setFontSize(8.5)
@@ -95,16 +97,16 @@ function decorate(doc, subtitle) {
     doc.setFont(FONT, 'normal')
     doc.setFontSize(7.2)
     doc.setTextColor(...MUTED)
-    doc.text(subtitle || 'Süni intellekt dəstəyi ilə hazırlanmış akademik sənəd', PAGE.w - PAGE.mr, 11, {
+    doc.text(subtitle || 'Süni intellekt dəstəyi ilə hazırlanmış akademik sənəd', width - PAGE.mr, 11, {
       align: 'right',
     })
 
     doc.setDrawColor(...LINE)
-    doc.line(PAGE.ml, 287, PAGE.w - PAGE.mr, 287)
+    doc.line(PAGE.ml, height - 10, width - PAGE.mr, height - 10)
     doc.setFontSize(7.2)
     doc.setTextColor(...MUTED)
-    doc.text(date, PAGE.ml, 291)
-    doc.text(`səhifə ${i} / ${total}`, PAGE.w - PAGE.mr, 291, { align: 'right' })
+    doc.text(date, PAGE.ml, height - 6)
+    doc.text(`səhifə ${i} / ${total}`, width - PAGE.mr, height - 6, { align: 'right' })
   }
 }
 
@@ -455,39 +457,59 @@ function readImageSize(dataUrl) {
 }
 
 export async function exportImagePdf(dataUrl, prompt, meta = '') {
-  const doc = await createDoc()
-  const state = newState()
-  const title = prompt ? cleanInline(prompt).slice(0, 90) : 'Vizual'
+  const doc = await createDoc('landscape')
+  const width = doc.internal.pageSize.getWidth()
+  const height = doc.internal.pageSize.getHeight()
+  const contentWidth = width - PAGE.ml - PAGE.mr
+  let y = PAGE.mt + 10
 
-  paragraph(doc, state, title, { size: 16.5, bold: true, lineH: 6.8, after: 1.4 })
-  paragraph(doc, state, meta || 'ARKADİA vizual studiyası', { size: 8.6, color: MUTED, after: 5 })
+  const cleanPrompt = prompt ? cleanInline(prompt) : 'Vizual'
+  const title = cleanPrompt.length > 110 ? `${cleanPrompt.slice(0, 110)}…` : cleanPrompt
+
+  doc.setFont(FONT, 'bold')
+  doc.setFontSize(16)
+  doc.setTextColor(...INK)
+  const titleLines = doc.splitTextToSize(title, contentWidth).slice(0, 2)
+  for (const line of titleLines) {
+    doc.text(line, PAGE.ml, y)
+    y += 6.8
+  }
+
+  doc.setFont(FONT, 'normal')
+  doc.setFontSize(8.6)
+  doc.setTextColor(...MUTED)
+  doc.text(meta || 'ARKADİA vizual studiyası', PAGE.ml, y + 1)
+  y += 6
 
   const size = await readImageSize(dataUrl)
-  const maxW = MAX_W
-  const maxH = 205
+  const maxW = contentWidth
+  const maxH = height - y - 22
   const ratio = Math.min(maxW / size.w, maxH / size.h)
   const w = size.w * ratio
   const h = size.h * ratio
-
-  ensure(doc, state, h + 4)
-  const x = PAGE.ml + (MAX_W - w) / 2
-  const y = state.y + 1
+  const x = PAGE.ml + (contentWidth - w) / 2
 
   if (dataUrl.startsWith('data:image/jpeg')) {
-    doc.addImage(dataUrl, 'JPEG', x, y, w, h, undefined, 'FAST')
+    doc.addImage(dataUrl, 'JPEG', x, y, w, h, undefined, 'SLOW')
   } else {
-    doc.addImage(dataUrl, 'PNG', x, y, w, h, undefined, 'FAST')
+    doc.addImage(dataUrl, 'PNG', x, y, w, h, undefined, 'SLOW')
   }
 
   doc.setDrawColor(...LINE)
   doc.setLineWidth(0.2)
   doc.rect(x, y, w, h)
-  state.y = y + h + 6
-  paragraph(doc, state, 'Süni intellekt tərəfindən yaradılmış vizualdır. Mətn və faktları istifadə etməzdən əvvəl yoxlayın.', {
-    size: 8,
-    color: MUTED,
-  })
+
+  const noteY = Math.min(y + h + 5, height - 13)
+  doc.setFont(FONT, 'normal')
+  doc.setFontSize(7.4)
+  doc.setTextColor(...MUTED)
+  doc.text(
+    'Süni intellekt tərəfindən yaradılmış vizualdır. Mətn və faktları istifadə etməzdən əvvəl yoxlayın.',
+    PAGE.ml,
+    noteY
+  )
 
   decorate(doc, 'ARKADİA · Vizual studiya')
   doc.save(`arkadia-vizual-${todaySlug()}.pdf`)
 }
+
