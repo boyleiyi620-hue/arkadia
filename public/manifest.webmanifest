@@ -1,0 +1,15 @@
+{
+  "name": "ARKADİA",
+  "short_name": "ARKADİA",
+  "description": "Yapay zekâ destekli akademik araştırma ve yazım stüdyosu",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05050b",
+  "theme_color": "#05050b",
+  "lang": "tr",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
