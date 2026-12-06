@@ -1,11 +1,11 @@
-// ARKADİA yapay zekâ istemcisi.
-// API anahtarı tarayıcıya hiç inmez: istekler /api/chat üzerinden,
-// Vercel sunucusundaki GEMINI_API_KEY ortam değişkeni ile yapılır.
+// ARKADİA süni intellekt müştərisi.
+// API açarı brauzerə heç vaxt düşmür: sorğular /api/chat üzərindən,
+// Vercel serverindəki GEMINI_API_KEY mühit dəyişəni ilə icra olunur.
 
 export const MODEL_LABEL = 'Gemini 3.5 Flash'
 
 /**
- * Sunucudaki yapay zekâ köprüsüne mesaj gönderir ve yanıtı akıtır.
+ * Serverdəki süni intellekt körpüsünə mesaj göndərir və cavabı axıdır.
  * @param {object} opts
  * @param {Array<{role:'user'|'assistant', text:string}>} opts.messages
  * @param {Array<{name:string, text:string}>} opts.context
@@ -31,7 +31,7 @@ export async function streamChat({ messages, context = [], onDelta, signal }) {
     } catch {
       /* yoksay */
     }
-    throw new Error(detail || `Yapay zekâ servisine ulaşılamadı (${res.status}).`)
+    throw new Error(detail || `Süni intellekt xidmətinə çatmaq mümkün olmadı (${res.status}).`)
   }
 
   const reader = res.body.getReader()

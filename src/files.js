@@ -1,4 +1,4 @@
-// Dosya yükleme ve metin çıkarma: .txt/.md/.csv doğrudan, .pdf pdfjs-dist ile.
+// Fayl yükləmə və mətn çıxarma: .txt/.md/.csv birbaşa, .pdf pdfjs-dist ilə.
 
 import * as pdfjsLib from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -13,7 +13,7 @@ export async function extractText(file) {
   if (ext === 'pdf') {
     return await extractPdf(file)
   }
-  throw new Error(`Desteklenmeyen dosya türü: .${ext} (txt, md, pdf, csv desteklenir)`)
+  throw new Error(`Dəstəklənməyən fayl növü: .${ext} (txt, md, pdf, csv, json, bib, tex dəstəklənir)`)
 }
 
 async function extractPdf(file) {
@@ -32,8 +32,9 @@ async function extractPdf(file) {
 export function downloadText(filename, text, mime = 'text/markdown') {
   const blob = new Blob([text], { type: `${mime};charset=utf-8` })
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
+  const url = URL.createObjectURL(blob)
+  a.href = url
   a.download = filename
   a.click()
-  URL.revokeObjectURL(a.href)
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
 }

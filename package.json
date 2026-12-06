@@ -2,7 +2,7 @@
   "name": "arkadia",
   "private": true,
   "version": "1.0.0",
-  "description": "ARKADİA — yapay zekâ destekli akademik araştırma ve yazım stüdyosu",
+  "description": "ARKADİA — süni intellekt dəstəkli akademik tədqiqat, vizual və yazı studiyası",
   "type": "module",
   "scripts": {
     "dev": "vite",

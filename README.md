@@ -1,48 +1,53 @@
 # ARKADİA
 
-Yapay zekâ destekli **akademik araştırma ve yazım stüdyosu**. Kaynak bulur, PDF okur, literatürü analiz eder ve makaleyi bölüm bölüm yazar.
+Süni intellekt dəstəkli **akademik tədqiqat və yazı studiyası**. Mənbə tapır, PDF oxuyur, ədəbiyyatı təhlil edir, vizual yaradır və məqaləni bölmə-bölmə yazır.
 
-**Canlı uygulama:** https://arkadia-ai.vercel.app
+**Canlı tətbiq:** https://arkadia-ai.vercel.app
 
-## Özellikler
+## Xüsusiyyətlər
 
-- **Akademik kaynak keşfi:** OpenAlex, Semantic Scholar, arXiv ve Crossref üzerinden tek sorguda paralel arama; atıf sayısına göre sıralama ve mükerrer filtreleme.
-- **Belge kütüphanesi:** PDF, TXT, MD, CSV, BIB, TEX dosyaları tarayıcıda metne çevrilir ve yapay zekâ bağlamına eklenir.
-- **Yapay zekâ stüdyosu:** Gemini 3.5 Flash ile akışkan (streaming) yanıtlar, Markdown çıktı, bölüm yazımı, literatür sentezi, research gap analizi, APA 7 kaynakça.
-- **Tam AI arayüzü:** Aurora arka plan, canlı orb, glassmorphism paneller, mobil uyumlu PWA.
-- **Güvenli mimari:** API anahtarı tarayıcıya hiç inmez; yalnızca Vercel sunucusundaki `GEMINI_API_KEY` ortam değişkeninde durur.
+- **Akademik mənbə kəşfi:** OpenAlex, Semantic Scholar, arXiv və Crossref üzərindən tək sorğuda paralel axtarış; istinad sayına görə sıralama və təkrar filtrləmə.
+- **Sənəd kitabxanası:** PDF, TXT, MD, CSV, BIB, TEX faylları brauzerdə mətnə çevrilir və süni intellektin kontekstinə əlavə olunur.
+- **Süni intellekt studiyası:** Gemini 3.5 Flash ilə axınlı (streaming) cavablar, Markdown çıxış, bölmə yazısı, ədəbiyyat sintezi, research gap təhlili, APA 7 biblioqrafiya.
+- **Vizual studiya:** Azərbaycan dilində mətnlərlə SVG infoqrafik və akademik afiş, həmçinin pulsuz AI foto/illyustrasiya.
+- **PDF çıxış:** Söhbəti və ya vizualı Azərbaycan hərflərini dəstəkləyən Unicode şriftlərlə PDF kimi yükləyin.
+- **Tam AI interfeysi:** Aurora fon, canlı orb, glassmorphism panellər, mobil uyğun PWA.
+- **Təhlükəsiz arxitektura:** API açarı brauzerə heç vaxt düşmür; yalnız Vercel serverindəki `GEMINI_API_KEY` mühit dəyişənində saxlanılır.
 
-## Mimari
+## Arxitektura
 
 ```
-src/          React 18 + Vite arayüzü
-api/chat.js   Vercel Serverless Function — Gemini SSE köprüsü
-public/       PWA manifest, service worker, ikon
+src/            React 18 + Vite interfeysi
+src/pdf.js      jsPDF + Unicode şriftlərlə PDF mühərriki
+api/chat.js     Gemini SSE körpüsü (mətn)
+api/visual.js   AI SVG infoqrafik / afiş generatoru
+api/image.js    AI foto proxy-si
+public/fonts/   PDF üçün Liberation Sans (SIL OFL)
 ```
 
-İstemci yalnızca `/api/chat` adresine istek atar. Sunucu fonksiyonu anahtarı ekleyerek Google Gemini API'sine bağlanır ve yanıtı SSE olarak tarayıcıya akıtır.
+Brauzer yalnız öz serverimizdəki `/api/*` nöqtələrinə sorğu göndərir. Açar serverdə əlavə olunur, istemci paketinə düşmür.
 
-## Kurulum
+## Quraşdırma
 
 ```bash
 npm install
-cp .env.example .env.local   # GEMINI_API_KEY girin
-npx vercel dev               # API + arayüz birlikte
+cp .env.example .env.local   # GEMINI_API_KEY daxil edin
+npx vercel dev               # API + interfeys birlikdə
 ```
 
-Üretim derlemesi:
+İstehsal quruluşu:
 
 ```bash
 npm run build
 ```
 
-## Vercel'e yayınlama
+## Vercel-ə yerləşdirmə
 
-1. Projeyi Vercel'e aktarın.
-2. **Settings → Environment Variables** altında `GEMINI_API_KEY` değişkenini ekleyin.
+1. Layihəni Vercel-ə import edin.
+2. **Settings → Environment Variables** bölməsində `GEMINI_API_KEY` dəyişənini əlavə edin.
 3. Deploy edin.
 
-Alternatif olarak:
+Alternativ:
 
 ```bash
 vercel link
@@ -50,14 +55,20 @@ vercel env add GEMINI_API_KEY production
 vercel deploy --prod
 ```
 
-## Ortam değişkenleri
+## Mühit dəyişənləri
 
-| Değişken | Zorunlu | Açıklama |
+| Dəyişən | Məcburi | Təsvir |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | Evet | Google AI Studio / Gemini API anahtarı |
+| `GEMINI_API_KEY` | Bəli | Google AI Studio / Gemini API açarı |
 
-> ⚠️ Anahtarı asla repoya commit etmeyin. `.env*` dosyaları `.gitignore` içindedir.
+> ⚠️ Açarı heç vaxt repoya commit etməyin. `.env*` faylları `.gitignore` daxilindədir.
 
-## Teknoloji
+## Qeydlər
 
-React 18, Vite 5, react-markdown, pdfjs-dist, Gemini API (streaming), OpenAlex / Semantic Scholar / arXiv / Crossref. Lisans: MIT.
+- Şəkil (foto) rejimi pulsuz Pollinations xidmətindən istifadə edir; limit təxminən 45 saniyədə bir şəkildir və şəkillərə xidmət loqosu düşə bilər.
+- SVG infoqrafik və afişlər Gemini mətn modeli ilə yaradılır; mətnləri istifadədən əvvəl yoxlayın.
+- PDF şrifti: Liberation Sans, SIL Open Font License 1.1 (`public/fonts/LICENSE.txt`).
+
+## Texnologiya
+
+React 18, Vite 5, react-markdown, pdfjs-dist, jsPDF, Gemini API (streaming), OpenAlex / Semantic Scholar / arXiv / Crossref. Lisenziya: MIT.

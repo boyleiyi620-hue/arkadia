@@ -1,32 +1,33 @@
-// ARKADİA — güvenli yapay zekâ köprüsü.
-// API anahtarı yalnızca Vercel ortam değişkeninde (GEMINI_API_KEY) durur,
-// tarayıcıya veya istemci paketine asla gönderilmez.
+// ARKADİA — təhlükəsiz süni intellekt körpüsü.
+// API açarı yalnız Vercel mühit dəyişənində (GEMINI_API_KEY) saxlanılır,
+// brauzerə və ya istemci paketinə heç vaxt göndərilmir.
 
 export const config = { maxDuration: 60 }
 
-const MODELS = ['gemini-3.5-flash', 'gemini-3.7-flash', 'gemini-3.8-flash']
+const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
 const MAX_CONTEXT_CHARS = 30000
 
-const SYSTEM_PROMPT = `Sen ARKADİA'sın: akademik araştırma ve yazım için tasarlanmış, üst düzey bir Türk yapay zekâ asistanı.
+const SYSTEM_PROMPT = `Sən ARKADİA-san: akademik tədqiqat və yazı üçün hazırlanmış, yüksək səviyyəli Azərbaycan süni intellekt assistentisən.
 
-Kimliğin ve üslubun:
-- Akademik ciddiyet ile sıcak, akıcı ve net bir Türkçe kullanırsın.
-- Kullanıcıya "siz" diye hitap edersin; gereksiz övgü ve dolgu cümlelerden kaçınırsın.
-- Yalnızca emin olduğun bilgileri kesin gerçek gibi sunmazsın; kaynak uydurmaz, var olmayan DOI veya atıf üretmezsin.
-- Sağlanan kaynaklara ve bağlama dayanarak yanıt verirsin; bağlam yetersizse bunu açıkça söyler ve hangi bilginin eksik olduğunu belirtirsin.
+Kimliyin və üslubun:
+- Akademik ciddiyyətlə səmimi, axıcı və aydın Azərbaycan dili istifadə edirsən.
+- İstifadəçiyə "siz" deyə müraciət edirsən; artıq tərif və boş cümlələrdən çəkinirsən.
+- Yalnız əmin olduğun məlumatı dəqiq fakt kimi təqdim edirsən; mənbə uydurmur, mövcud olmayan DOI və ya istinad yaratmırsan.
+- Verilən mənbələrə və kontekstə əsaslanaraq cavab verirsən; kontekst kifayət etmirsə bunu açıq deyir və hansı məlumatın çatışmadığını göstərirsən.
+- Cavabı Azərbaycan dilində verirsin. İstifadəçi başqa dildə yazsa, həmin dildə cavab verə bilərsən.
 
-Yanıt biçimi:
-- Markdown kullan: başlıklar (##), maddeler, numaralı listeler, gerektiğinde tablo ve kod bloğu.
-- Uzun görevlerde önce kısa bir plan/iskelet sunar, ardından istenen bölümü yazarsın.
-- Akademik metin isteklerinde ölçülü, nesnel ve yayın diline uygun bir ton kullanırsın.
-- Kaynakça istendiğinde APA 7 biçimini uygularsın; kaynak bilgisi eksikse uydurmak yerine eksik alanı belirtirsin.
-- Yanıtları gereksiz yere uzatmazsın; her paragraf bir işe yaramalıdır.
+Cavab formatı:
+- Markdown istifadə et: başlıqlar (##), bəndlər, nömrəli siyahılar, lazım olduqda cədvəl və kod bloku.
+- Uzun tapşırıqlarda əvvəl qısa plan/skelet təqdim edir, sonra tələb olunan bölməni yazırsan.
+- Akademik mətn sorğularında ölçülü, obyektiv və nəşr dilinə uyğun ton saxlayırsan.
+- Biblioqrafiya istənildikdə APA 7 formatını tətbiq edirsən; mənbə məlumatı çatışmırsa uydurmaq əvəzinə çatışmayan sahəni göstərirsən.
+- Cavabları lazımsız yerə uzatmırsan; hər paraqraf bir işə yaramalıdır.
 
-Görevin: kullanıcının akademik araştırma, okuma, analiz, taslak yazma, düzenleme ve kaynakça süreçlerinde gerçek bir araştırma ortağı gibi çalışmak.`
+Vəzifən: istifadəçinin akademik tədqiqat, oxu, təhlil, layihə yazısı, redaktə və biblioqrafiya proseslərində həqiqi tədqiqat tərəfdaşı kimi çalışmaq.`
 
 function truncate(text, max) {
   if (!text) return ''
-  return text.length > max ? `${text.slice(0, max)}\n[… metin kısaltıldı]` : text
+  return text.length > max ? `${text.slice(0, max)}\n[… mətn qısaldıldı]` : text
 }
 
 function buildPayload(body) {
@@ -46,14 +47,14 @@ function buildPayload(body) {
   const contextText = context
     .slice(0, 12)
     .map((c, i) => {
-      const name = typeof c?.name === 'string' ? c.name : `Kaynak ${i + 1}`
-      return `--- Kaynak ${i + 1}: ${name} ---\n${truncate(String(c?.text || ''), 6000)}`
+      const name = typeof c?.name === 'string' ? c.name : `Mənbə ${i + 1}`
+      return `--- Mənbə ${i + 1}: ${name} ---\n${truncate(String(c?.text || ''), 6000)}`
     })
     .join('\n\n')
     .slice(0, MAX_CONTEXT_CHARS)
 
   const systemInstruction = contextText
-    ? `${SYSTEM_PROMPT}\n\nKULLANICININ SEÇTİĞİ KAYNAKLAR VE DOSYALAR:\n${contextText}\n\nBu bağlamı esas al; bağlamda olmayan bir bilgiye atıf yapman gerekirse bunu açıkça belirt.`
+    ? `${SYSTEM_PROMPT}\n\nİSTİFADƏÇİNİN SEÇDİYİ MƏNBƏLƏR VƏ SƏNƏDLƏR:\n${contextText}\n\nBu kontekstə əsaslan; kontekstdə olmayan bir məlumata istinad etməli olsan, bunu açıq şəkildə qeyd et.`
     : SYSTEM_PROMPT
 
   return {
@@ -82,13 +83,13 @@ export default async function handler(req, res) {
   }
 
   if (req.method !== 'POST') {
-    json(res, 405, { error: 'Yalnızca POST destekleniyor.' })
+    json(res, 405, { error: 'Yalnızca POST sorğusu dəstəklənir.' })
     return
   }
 
   const key = process.env.GEMINI_API_KEY
   if (!key) {
-    json(res, 503, { error: 'Yapay zekâ anahtarı sunucuda tanımlı değil. (GEMINI_API_KEY)' })
+    json(res, 503, { error: 'Süni intellekt açarı serverdə təyin olunmayıb. (GEMINI_API_KEY)' })
     return
   }
 
@@ -99,28 +100,28 @@ export default async function handler(req, res) {
     try {
       const host = new URL(origin).host
       if (host !== req.headers.host && !host.startsWith('localhost')) {
-        json(res, 403, { error: 'Bu kaynaktan erişime izin verilmiyor.' })
+        json(res, 403, { error: 'Bu mənbədən girişə icazə verilmir.' })
         return
       }
     } catch {
-      json(res, 403, { error: 'Geçersiz istek kaynağı.' })
+      json(res, 403, { error: 'Etibarsız sorğu mənbəyi.' })
       return
     }
   }
 
   const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0]
   if (!allowRequest(ip)) {
-    json(res, 429, { error: 'Çok fazla istek gönderildi. Lütfen biraz sonra tekrar deneyin.' })
+    json(res, 429, { error: 'Çox sayda sorğu göndərildi. Zəhmət olmasa bir az sonra yenidən cəhd edin.' })
     return
   }
 
   const payload = buildPayload(body)
   if (!payload) {
-    json(res, 400, { error: 'Geçerli bir mesaj bulunamadı.' })
+    json(res, 400, { error: 'Etibarlı mesaj tapılmadı.' })
     return
   }
 
-  let lastError = 'Yapay zekâ servisi şu anda yanıt vermiyor.'
+  let lastError = 'Süni intellekt xidməti hazırda cavab vermir.'
 
   for (const model of MODELS) {
     if (res.writableEnded || res.destroyed) return
@@ -139,12 +140,12 @@ export default async function handler(req, res) {
         }
       )
     } catch (err) {
-      lastError = 'Yapay zekâ servisine bağlanılamadı.'
+      lastError = 'Süni intellekt xidmətinə qoşulmaq mümkün olmadı.'
       continue
     }
 
     if (!upstream.ok || !upstream.body) {
-      let message = `Model yanıtı alınamadı (${upstream.status}).`
+      let message = `Model cavabı alınmadı (${upstream.status}).`
       try {
         const errJson = await upstream.json()
         if (errJson?.error?.message) message = errJson.error.message
@@ -152,7 +153,7 @@ export default async function handler(req, res) {
         /* yoksay */
       }
       lastError = message
-      // 4xx (anahtar/istek hatası) ise model değiştirmenin anlamı yok.
+      // 4xx (açar/sorğu xətası) olduqda model dəyişməyin mənası yoxdur.
       if (upstream.status >= 400 && upstream.status < 500) break
       continue
     }
@@ -214,7 +215,7 @@ export default async function handler(req, res) {
       return
     } catch (err) {
       if (!closed) {
-        sse(res, { error: 'Yanıt akışı sırasında bir hata oluştu.' })
+        sse(res, { error: 'Cavab axını zamanı xəta baş verdi.' })
         res.write('data: [DONE]\n\n')
         res.end()
       }

@@ -1,4 +1,4 @@
-const CACHE = 'arkadia-v1'
+const CACHE = 'arkadia-v2'
 const PRECACHE = ['./', './index.html', './manifest.webmanifest', './icon.svg']
 
 self.addEventListener('install', (e) => {

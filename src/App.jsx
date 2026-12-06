@@ -4,52 +4,67 @@ import remarkGfm from 'remark-gfm'
 import { MODEL_LABEL, getServiceStatus, streamChat } from './gemini.js'
 import { dedupeByTitle, searchAll } from './scholar.js'
 import { downloadText, extractText } from './files.js'
+import { exportChatPdf, exportImagePdf, formatDateAz } from './pdf.js'
 
-const CHAT_STORAGE = 'arkadia_chat_v1'
+const CHAT_STORAGE = 'arkadia_chat_v2'
 
 const TABS = [
-  { id: 'studio', label: 'Stüdyo', icon: 'sparkles' },
-  { id: 'research', label: 'Araştırma', icon: 'search' },
-  { id: 'files', label: 'Kütüphane', icon: 'file' },
-  { id: 'settings', label: 'Ayarlar', icon: 'settings' },
+  { id: 'studio', label: 'Studiya', icon: 'sparkles' },
+  { id: 'visual', label: 'Vizual', icon: 'image' },
+  { id: 'research', label: 'Tədqiqat', icon: 'search' },
+  { id: 'files', label: 'Kitabxana', icon: 'file' },
+  { id: 'settings', label: 'Tənzimləmələr', icon: 'settings' },
 ]
 
 const SUGGESTIONS = [
   {
     icon: 'book',
-    title: 'Literatür taraması',
-    desc: 'Araştırma soruları ve temalar',
+    title: 'Ədəbiyyat icmalı',
+    desc: 'Tədqiqat sualları və temalar',
     prompt:
-      'Doktora düzeyinde bir literatür taraması için araştırma soruları, ana temalar ve kaynak toplama stratejisi içeren ayrıntılı bir plan hazırla.',
+      'Doktorantura səviyyəsində ədəbiyyat icmalı üçün tədqiqat sualları, əsas temalar və mənbə toplama strategiyası əks olunan ətraflı plan hazırla.',
   },
   {
     icon: 'target',
-    title: 'Araştırma boşluğu',
-    desc: 'Research gap analizi',
+    title: 'Tədqiqat boşluğu',
+    desc: 'Research gap təhlili',
     prompt:
-      'Akademik alanımdaki araştırma boşluklarını (research gap) tespit etmek için izleyebileceğim analitik bir çerçeve çıkar ve her adımı örnekle açıkla.',
+      'Akademik sahəmdə tədqiqat boşluqlarını (research gap) müəyyən etmək üçün istifadə edə biləcəyim analitik çərçivə hazırla və hər addımı nümunə ilə izah et.',
   },
   {
     icon: 'pen',
-    title: 'Giriş bölümü',
-    desc: 'Yayın diline uygun taslak',
+    title: 'Giriş bölməsi',
+    desc: 'Nəşr dilinə uyğun layihə',
     prompt:
-      'Akademik bir makale için problem durumu, amaç, önem ve araştırma sorusunu içeren akıcı bir giriş bölümü taslağı yaz. Konu: [konunuzu yazın]',
+      'Akademik məqalə üçün problem vəziyyəti, məqsəd, əhəmiyyət və tədqiqat sualını əks etdirən axıcı giriş bölməsi layihəsi yaz. Mövzu: [mövzunuzu yazın]',
   },
   {
     icon: 'quote',
-    title: 'APA 7 kaynakça',
-    desc: 'Kusursuz biçimlendirme',
+    title: 'APA 7 biblioqrafiya',
+    desc: 'Dəqiq formatlaşdırma',
     prompt:
-      'Seçtiğim kaynakların APA 7 formatında kaynakça listesini hazırla; eksik künye bilgilerini açıkça belirt.',
+      'Seçdiyim mənbələrin APA 7 formatında biblioqrafiya siyahısını hazırla; çatışmayan künyə məlumatlarını açıq şəkildə göstər.',
   },
 ]
 
 const QUICK = [
-  'Bu kaynakların ortak bulgularını sentezle',
-  'Metodoloji bölümünü yapılandır',
-  'Çalışmamın sınırlılıklarını yaz',
-  'Özet (abstract) hazırla',
+  'Bu mənbələrin ümumi nəticələrini sintez et',
+  'Metodologiya bölməsini qur',
+  'Tədqiqatın məhdudiyyətlərini yaz',
+  'Xülasə (abstract) hazırla',
+]
+
+const VISUAL_MODES = [
+  { id: 'photo', label: 'Foto / İllüstrasiya', icon: 'image' },
+  { id: 'infographic', label: 'İnfoqrafik', icon: 'chart' },
+  { id: 'poster', label: 'Akademik afiş', icon: 'palette' },
+]
+
+const SIZES = [
+  { id: 'wide', label: '16:9' },
+  { id: 'square', label: '1:1' },
+  { id: 'classic', label: '4:3' },
+  { id: 'portrait', label: '9:16' },
 ]
 
 function uid() {
@@ -65,6 +80,38 @@ function loadChat() {
   }
 }
 
+function svgToDataUrl(svg) {
+  const bytes = new TextEncoder().encode(svg)
+  let binary = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk))
+  }
+  return `data:image/svg+xml;base64,${btoa(binary)}`
+}
+
+function downloadDataUrl(dataUrl, filename) {
+  const a = document.createElement('a')
+  a.href = dataUrl
+  a.download = filename
+  a.click()
+}
+
+async function svgToPng(svg, scale = 2) {
+  const img = new Image()
+  img.src = svgToDataUrl(svg)
+  if (img.decode) await img.decode()
+  else await new Promise((resolve, reject) => ((img.onload = resolve), (img.onerror = reject)))
+  const canvas = document.createElement('canvas')
+  canvas.width = 1200 * scale
+  canvas.height = 800 * scale
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#0a0a14'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  return canvas.toDataURL('image/png')
+}
+
 export default function App() {
   const [tab, setTab] = useState('studio')
   const [messages, setMessages] = useState(loadChat)
@@ -73,6 +120,7 @@ export default function App() {
   const [docs, setDocs] = useState([])
   const [busy, setBusy] = useState(false)
   const [online, setOnline] = useState(null)
+  const [exporting, setExporting] = useState(false)
 
   const controllerRef = useRef(null)
   const scrollRef = useRef(null)
@@ -83,7 +131,7 @@ export default function App() {
     () => [
       ...selectedPapers.map((p) => ({
         name: p.title,
-        text: p.abstract || `${p.title}. ${(p.authors || []).join(', ')} (${p.year || 't.y.'}). ${p.citations ?? 0} atıf.`,
+        text: p.abstract || `${p.title}. ${(p.authors || []).join(', ')} (${p.year || 't.y.'}). ${p.citations ?? 0} istinad.`,
       })),
       ...docs,
     ],
@@ -98,7 +146,7 @@ export default function App() {
     try {
       localStorage.setItem(CHAT_STORAGE, JSON.stringify(messages.slice(-60)))
     } catch {
-      /* kota dolu olabilir */
+      /* kvota dolub */
     }
   }, [messages])
 
@@ -157,7 +205,7 @@ export default function App() {
                   ...m,
                   pending: false,
                   error: true,
-                  text: m.text || `Yanıt oluşturulamadı. ${err.message}`,
+                  text: m.text || `Cavab yaradıla bilmədi. ${err.message}`,
                 }
               : m
           )
@@ -179,6 +227,18 @@ export default function App() {
     setMessages([])
     setBusy(false)
     setTab('studio')
+  }
+
+  async function exportPdf() {
+    if (exporting || !messages.length) return
+    setExporting(true)
+    try {
+      await exportChatPdf(messages, { model: MODEL_LABEL })
+    } catch (err) {
+      alert(`PDF hazırlana bilmədi: ${err.message}`)
+    } finally {
+      setExporting(false)
+    }
   }
 
   const contextCount = context.length
@@ -215,9 +275,9 @@ export default function App() {
               <span className="status-dot" />
               {MODEL_LABEL}
             </span>
-            <button className="ghost-btn" onClick={newChat} title="Yeni sohbet">
+            <button className="ghost-btn" onClick={newChat} title="Yeni söhbət">
               <Icon name="plus" size={16} />
-              <span className="hide-sm">Yeni sohbet</span>
+              <span className="hide-sm">Yeni söhbət</span>
             </button>
           </div>
         </header>
@@ -238,9 +298,11 @@ export default function App() {
                 setSelected({})
                 setDocs([])
               }}
-              onExport={() =>
+              exporting={exporting}
+              onExportPdf={exportPdf}
+              onExportMd={() =>
                 downloadText(
-                  'arkadia-makale.md',
+                  'arkadia-meqale.md',
                   messages
                     .filter((m) => m.role === 'assistant' && m.text)
                     .map((m) => m.text)
@@ -250,6 +312,8 @@ export default function App() {
             />
           )}
 
+          {tab === 'visual' && <VisualStudio />}
+
           {tab === 'research' && (
             <Research
               papers={papers}
@@ -258,11 +322,11 @@ export default function App() {
               setSelected={setSelected}
               onSynthesize={() => {
                 if (!selectedPapers.length) {
-                  send('Akademik alanımda güncel ve etkili bir literatür taraması için izleyebileceğim yöntemi adım adım anlat.')
+                  send('Akademik sahəmdə güncəl və təsirli ədəbiyyat icmalı üçün istifadə edə biləcəyim metodu addım-addım izah et.')
                   return
                 }
                 send(
-                  `Seçtiğim ${selectedPapers.length} kaynağı birlikte değerlendir: ortak temaları, yöntemsel farklılıkları, çelişkileri ve araştırma boşluklarını sentezle. Yanıtı akademik bir literatür değerlendirmesi gibi yapılandır.`
+                  `Seçdiyim ${selectedPapers.length} mənbəyi birlikdə dəyərləndir: ortaq temalar, metodoloji fərqlər, ziddiyyətlər və tədqiqat boşluqlarını sintez et. Cavabı akademik ədəbiyyat dəyərləndirməsi kimi qur.`
                 )
               }}
             />
@@ -273,7 +337,7 @@ export default function App() {
         </main>
       </div>
 
-      <nav className="bottom-nav" aria-label="Ana menü">
+      <nav className="bottom-nav" aria-label="Əsas menyu">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -291,10 +355,11 @@ export default function App() {
 }
 
 function pageSubtitle(tab) {
-  if (tab === 'research') return 'Dört akademik veritabanında tek aramada kaynak bulun'
-  if (tab === 'files') return 'PDF ve metin dosyalarınız yapay zekânın bağlamına eklenir'
-  if (tab === 'settings') return 'Sistem durumu, gizlilik ve veri yönetimi'
-  return 'Yapay zekâ destekli akademik yazım stüdyosu'
+  if (tab === 'research') return 'Dörd akademik verilənlər bazasında tək axtarışla mənbə tapın'
+  if (tab === 'files') return 'PDF və mətn sənədləriniz süni intellektin kontekstinə əlavə olunur'
+  if (tab === 'settings') return 'Sistem vəziyyəti, məxfilik və məlumat idarəsi'
+  if (tab === 'visual') return 'Süni intellektlə infoqrafik, afiş və vizual yaradın'
+  return 'Süni intellekt dəstəkli akademik yazı studiyası'
 }
 
 function Sidebar({ tab, setTab, online, onNewChat, contextCount }) {
@@ -306,23 +371,19 @@ function Sidebar({ tab, setTab, online, onNewChat, contextCount }) {
         </div>
         <div className="brand-text">
           <span className="brand-line">ARKADİA</span>
-          <span className="brand-line accent">AKADEMİK ZEKÂ</span>
+          <span className="brand-line accent">AKADEMİK ZƏKA</span>
         </div>
       </div>
 
       <button className="new-chat" onClick={onNewChat}>
         <Icon name="plus" size={17} />
-        Yeni sohbet
+        Yeni söhbət
         <span className="kbd">⌘K</span>
       </button>
 
       <nav className="rail-nav">
         {TABS.map((t) => (
-          <button
-            key={t.id}
-            className={tab === t.id ? 'active' : ''}
-            onClick={() => setTab(t.id)}
-          >
+          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
             <span className="nav-icon">
               <Icon name={t.icon} size={18} />
             </span>
@@ -337,12 +398,12 @@ function Sidebar({ tab, setTab, online, onNewChat, contextCount }) {
       <div className="rail-card">
         <div className="rail-card-title">
           <Icon name="sparkles" size={14} />
-          Yapay zekâ bağlamı
+          Süni intellekt konteksti
         </div>
         <p>
           {contextCount > 0
-            ? `${contextCount} kaynak yanıtlara dahil ediliyor.`
-            : 'Henüz bağlam yok. Araştırma veya kütüphaneden kaynak ekleyin.'}
+            ? `${contextCount} mənbə cavablara daxil edilir.`
+            : 'Hələ kontekst yoxdur. Tədqiqat və ya Kitabxanadan mənbə əlavə edin.'}
         </p>
         <div className="meter">
           <span style={{ width: `${Math.min(100, contextCount * 12)}%` }} />
@@ -352,8 +413,8 @@ function Sidebar({ tab, setTab, online, onNewChat, contextCount }) {
       <div className="rail-status">
         <span className={`status-dot ${online === false ? 'bad' : ''}`} />
         <div>
-          <strong>{online === false ? 'Servis çevrimdışı' : 'Yapay zekâ çevrimiçi'}</strong>
-          <span>{MODEL_LABEL} · sunucu tarafı</span>
+          <strong>{online === false ? 'Xidmət oflayn' : 'Süni intellekt onlayn'}</strong>
+          <span>{MODEL_LABEL} · server tərəfi</span>
         </div>
       </div>
     </aside>
@@ -371,7 +432,9 @@ function Studio({
   onStop,
   onSuggestion,
   onClearContext,
-  onExport,
+  exporting,
+  onExportPdf,
+  onExportMd,
 }) {
   const [input, setInput] = useState('')
   const textareaRef = useRef(null)
@@ -399,14 +462,14 @@ function Studio({
             </div>
 
             <p className="eyebrow">
-              <span className="live-dot" /> ARKADİA · YAPAY ZEKÂ
+              <span className="live-dot" /> ARKADİA · SÜNİ İNTELLEKT
             </p>
             <h2 className="hero-title">
-              Akademik yazının <em>yeni zekâsı</em>
+              Akademik yazının <em>yeni zəkası</em>
             </h2>
             <p className="hero-lede">
-              Kaynak bulur, PDF&apos;lerinizi okur, literatürünüzü analiz eder ve makalenizi bölüm bölüm
-              yazar. Tüm bunlar tek bir akademik çalışma alanında.
+              Mənbə tapır, PDF-lərinizi oxuyur, ədəbiyyatınızı təhlil edir və məqalənizi bölmə-bölmə
+              yazır. Hamısı vahid akademik iş məkanında.
             </p>
 
             <div className="suggestions">
@@ -426,7 +489,7 @@ function Studio({
 
             {online === false && (
               <p className="offline-note">
-                Sunucu anahtarı bulunamadı. Vercel projesine <code>GEMINI_API_KEY</code> ekleyin.
+                Server açarı tapılmadı. Vercel layihəsinə <code>GEMINI_API_KEY</code> əlavə edin.
               </p>
             )}
           </div>
@@ -464,21 +527,27 @@ function Studio({
           {contextCount > 0 ? (
             <span className="context-chip">
               <Icon name="link" size={13} />
-              {contextCount} kaynak bağlamda
-              <button onClick={onClearContext} title="Bağlamı temizle" aria-label="Bağlamı temizle">
+              {contextCount} mənbə kontekstdə
+              <button onClick={onClearContext} title="Konteksti təmizlə" aria-label="Konteksti təmizlə">
                 <Icon name="x" size={12} />
               </button>
             </span>
           ) : (
             <span className="context-chip muted">
               <Icon name="sparkles" size={13} />
-              Bağlam boş — Araştırma veya Kütüphane&apos;den kaynak ekleyin
+              Kontekst boş — Tədqiqat və ya Kitabxanadan mənbə əlavə edin
             </span>
           )}
           {messages.some((m) => m.role === 'assistant' && m.text) && (
-            <button className="mini-link" onClick={onExport}>
-              <Icon name="download" size={13} /> Makaleyi indir
-            </button>
+            <div className="export-actions">
+              <button className="mini-link" onClick={onExportMd} title="Markdown yüklə">
+                MD
+              </button>
+              <button className="mini-link pdf" onClick={onExportPdf} disabled={exporting}>
+                <Icon name="download" size={13} />
+                {exporting ? 'PDF hazırlanır…' : 'PDF yüklə'}
+              </button>
+            </div>
           )}
         </div>
 
@@ -488,7 +557,7 @@ function Studio({
             ref={textareaRef}
             value={input}
             rows={1}
-            placeholder="Araştırmanızı yazın, bölüm isteyin ya da bir soru sorun…"
+            placeholder="Tədqiqatınızı yazın, bölmə istəyin və ya sual verin…"
             onChange={(e) => {
               setInput(e.target.value)
               e.target.style.height = 'auto'
@@ -502,13 +571,13 @@ function Studio({
             }}
           />
           <div className="composer-actions">
-            <span className="composer-hint">Enter gönder · Shift+Enter yeni satır</span>
+            <span className="composer-hint">Enter göndər · Shift+Enter yeni sətir</span>
             {busy ? (
-              <button type="button" className="send-btn stop" onClick={onStop} title="Yanıtı durdur">
+              <button type="button" className="send-btn stop" onClick={onStop} title="Cavabı dayandır">
                 <span className="stop-square" />
               </button>
             ) : (
-              <button type="submit" className="send-btn" disabled={!input.trim()} title="Gönder">
+              <button type="submit" className="send-btn" disabled={!input.trim()} title="Göndər">
                 <Icon name="arrow-up" size={18} />
               </button>
             )}
@@ -525,7 +594,7 @@ function Studio({
           </div>
         )}
         <p className="disclaimer">
-          ARKADİA yapay zekâ üretimi yanıtlar sunar. Kaynakları ve atıfları yayın öncesi doğrulayın.
+          ARKADİA süni intellekt tərəfindən yaradılmış cavablar təqdim edir. İstinadları nəşrdən əvvəl yoxlayın.
         </p>
       </div>
     </section>
@@ -542,7 +611,7 @@ function Message({ message, streaming }) {
       setCopied(true)
       setTimeout(() => setCopied(false), 1600)
     } catch {
-      /* pano izni yok */
+      /* pano icazəsi yoxdur */
     }
   }
 
@@ -555,7 +624,7 @@ function Message({ message, streaming }) {
             <div className="md">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.text}</ReactMarkdown>
               {streaming && <span className="caret" />}
-              {message.stopped && !message.text && <em className="muted-text">Yanıt durduruldu.</em>}
+              {message.stopped && !message.text && <em className="muted-text">Cavab dayandırıldı.</em>}
             </div>
           ) : (
             <p>{message.text}</p>
@@ -582,6 +651,282 @@ function AssistantAvatar() {
   )
 }
 
+function VisualStudio() {
+  const [mode, setMode] = useState('infographic')
+  const [prompt, setPrompt] = useState('')
+  const [size, setSize] = useState('wide')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [current, setCurrent] = useState(null)
+  const [gallery, setGallery] = useState([])
+  const [exporting, setExporting] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [cooldown])
+
+  const modeInfo = VISUAL_MODES.find((m) => m.id === mode)
+
+  const placeholder =
+    mode === 'photo'
+      ? 'Təsvir edin: məsələn, gün batımında müasir universitet kitabxanası, kinematik işıq…'
+      : mode === 'poster'
+        ? 'Afiş mövzusu: məsələn, iqlim dəyişikliyi və şəhər dayanıqlılığı'
+        : 'Mövzu: məsələn, süni intellektin akademik tədqiqatda 4 mərhələsi'
+
+  async function generate() {
+    if (busy || prompt.trim().length < 4) return
+    setBusy(true)
+    setError('')
+    try {
+      if (mode === 'photo') {
+        const res = await fetch('/api/image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: prompt.trim(), size }),
+        })
+        const data = await res.json()
+        if (!res.ok) {
+          if (data.retryAfter) setCooldown(data.retryAfter)
+          throw new Error(data.error || 'Şəkil yaradıla bilmədi.')
+        }
+        const item = {
+          id: uid(),
+          kind: 'photo',
+          prompt: prompt.trim(),
+          dataUrl: data.image,
+          width: data.width,
+          height: data.height,
+        }
+        setCurrent(item)
+        setGallery((g) => [item, ...g].slice(0, 12))
+      } else {
+        const res = await fetch('/api/visual', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: mode, prompt: prompt.trim() }),
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Vizual yaradıla bilmədi.')
+        const item = {
+          id: uid(),
+          kind: 'svg',
+          mode,
+          prompt: prompt.trim(),
+          svg: data.svg,
+          dataUrl: svgToDataUrl(data.svg),
+        }
+        setCurrent(item)
+        setGallery((g) => [item, ...g].slice(0, 12))
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function downloadPng() {
+    if (!current) return
+    try {
+      const isSvg = current.kind === 'svg'
+      const dataUrl = isSvg ? await svgToPng(current.svg) : current.dataUrl
+      const ext = isSvg ? 'png' : dataUrl.startsWith('data:image/jpeg') ? 'jpg' : 'png'
+      downloadDataUrl(dataUrl, `arkadia-vizual-${Date.now()}.${ext}`)
+    } catch {
+      setError('Şəkil faylı hazırlana bilmədi.')
+    }
+  }
+
+  async function downloadPdf() {
+    if (!current || exporting) return
+    setExporting(true)
+    try {
+      const png = current.kind === 'svg' ? await svgToPng(current.svg) : current.dataUrl
+      const meta = `ARKADİA · ${modeLabel(current)} · ${formatDateAz()}`
+      await exportImagePdf(png, current.prompt, meta)
+    } catch (err) {
+      setError(`PDF hazırlana bilmədi: ${err.message}`)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  return (
+    <div className="page visual">
+      <div className="section-head">
+        <div>
+          <h2>Vizual studiya</h2>
+          <p>Tədqiqatınız üçün infoqrafik, sxem, afiş və ya illüstrasiya yaradın.</p>
+        </div>
+        <span className="source-badges">
+          <b>SVG infoqrafik</b>
+          <b>AI foto</b>
+          <b>PDF çıxış</b>
+        </span>
+      </div>
+
+      <div className="visual-grid">
+        <section className="gen-card">
+          <div className="mode-switch">
+            {VISUAL_MODES.map((m) => (
+              <button
+                key={m.id}
+                className={mode === m.id ? 'active' : ''}
+                onClick={() => {
+                  setMode(m.id)
+                  setError('')
+                }}
+              >
+                <Icon name={m.icon} size={15} />
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <label className="field-label" htmlFor="visual-prompt">
+            {modeInfo.label} üçün təsvir
+          </label>
+          <textarea
+            id="visual-prompt"
+            className="visual-prompt"
+            rows={4}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder={placeholder}
+          />
+
+          {mode === 'photo' && (
+            <div className="size-row">
+              <span className="field-label">Format</span>
+              <div className="size-chips">
+                {SIZES.map((s) => (
+                  <button
+                    key={s.id}
+                    className={size === s.id ? 'active' : ''}
+                    onClick={() => setSize(s.id)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button
+            className="generate-btn"
+            onClick={generate}
+            disabled={busy || prompt.trim().length < 4 || cooldown > 0}
+          >
+            {busy ? (
+              <>
+                <span className="spinner" /> Yaradılır…
+              </>
+            ) : cooldown > 0 ? (
+              `Gözləyin (${cooldown}s)`
+            ) : (
+              <>
+                <Icon name="sparkles" size={16} /> Vizual yarat
+              </>
+            )}
+          </button>
+
+          <p className="gen-note">
+            {mode === 'photo'
+              ? 'Pulsuz foto xidməti: təxminən 45 saniyədə bir şəkil. Şəkillərə xidmət loqosu düşə bilər.'
+              : 'Mətnlər süni intellekt tərəfindən yazılır. İstifadədən əvvəl məzmunu yoxlayın.'}
+          </p>
+
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+
+        <section className="preview-card">
+          {busy ? (
+            <div className="preview-loading">
+              <span className="area-orb" />
+              <p>Vizual yaradılır…</p>
+              <small>Bu, bir neçə saniyə çəkə bilər.</small>
+            </div>
+          ) : current ? (
+            <div className="preview-result">
+              <div className={`preview-frame ${current.kind}`}>
+                <img src={current.dataUrl} alt={current.prompt} />
+              </div>
+              <p className="preview-caption">{current.prompt}</p>
+              <div className="preview-actions">
+                <button className="primary-btn" onClick={downloadPdf} disabled={exporting}>
+                  <Icon name="download" size={15} />
+                  {exporting ? 'PDF hazırlanır…' : 'PDF yüklə'}
+                </button>
+                <button className="ghost-btn" onClick={downloadPng}>
+                  <Icon name="image" size={15} /> {current.kind === 'svg' ? 'PNG' : 'JPG'}
+                </button>
+                {current.kind === 'svg' && (
+                  <button
+                    className="ghost-btn"
+                    onClick={() =>
+                      downloadText(
+                        `arkadia-vizual-${Date.now()}.svg`,
+                        current.svg,
+                        'image/svg+xml'
+                      )
+                    }
+                  >
+                    <Icon name="code" size={15} /> SVG
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="preview-empty">
+              <span className="empty-icon">
+                <Icon name="image" size={24} />
+              </span>
+              <h3>Vizualınız burada görünəcək</h3>
+              <p>Mövzu yazın, rejim seçin və “Vizual yarat” düyməsinə basın.</p>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {gallery.length > 0 && (
+        <div className="gallery-wrap">
+          <div className="section-head">
+            <div>
+              <h2>Son vizuallar</h2>
+              <p>{gallery.length} vizual · PDF və PNG formatında yükləyə bilərsiniz</p>
+            </div>
+          </div>
+          <div className="gallery">
+            {gallery.map((g) => (
+              <button
+                key={g.id}
+                className={`gallery-item ${current?.id === g.id ? 'active' : ''}`}
+                onClick={() => setCurrent(g)}
+                title={g.prompt}
+              >
+                <img src={g.dataUrl} alt={g.prompt} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function modeLabel(item) {
+  if (item.kind === 'photo') return 'Foto / İllüstrasiya'
+  return item.mode === 'poster' ? 'Akademik afiş' : 'İnfoqrafik'
+}
+
 function Research({ papers, setPapers, selected, setSelected, onSynthesize }) {
   const [q, setQ] = useState('')
   const [loading, setLoading] = useState(false)
@@ -597,7 +942,7 @@ function Research({ papers, setPapers, selected, setSelected, onSynthesize }) {
       const results = dedupeByTitle(await searchAll(q.trim()))
       results.sort((a, b) => (b.citations ?? 0) - (a.citations ?? 0))
       setPapers(results)
-      if (!results.length) setError('Sonuç bulunamadı. Farklı anahtar kelimeler deneyin.')
+      if (!results.length) setError('Nəticə tapılmadı. Fərqli açar sözlər yoxlayın.')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -610,8 +955,8 @@ function Research({ papers, setPapers, selected, setSelected, onSynthesize }) {
       <section className="search-hero">
         <div className="section-head">
           <div>
-            <h2>Kaynak keşfi</h2>
-            <p>OpenAlex, Semantic Scholar, arXiv ve Crossref aynı anda taranır.</p>
+            <h2>Mənbə kəşfi</h2>
+            <p>OpenAlex, Semantic Scholar, arXiv və Crossref eyni vaxtda axtarılır.</p>
           </div>
           <span className="source-badges">
             <b>OpenAlex</b>
@@ -626,11 +971,11 @@ function Research({ papers, setPapers, selected, setSelected, onSynthesize }) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Konu, kavram veya anahtar kelime — örn: explainable AI in education"
-            aria-label="Arama sorgusu"
+            placeholder="Mövzu, anlayış və ya açar söz — məs: explainable AI in education"
+            aria-label="Axtarış sorğusu"
           />
           <button type="submit" disabled={loading}>
-            {loading ? <span className="spinner" /> : 'Ara'}
+            {loading ? <span className="spinner" /> : 'Axtar'}
           </button>
         </form>
 
@@ -643,11 +988,11 @@ function Research({ papers, setPapers, selected, setSelected, onSynthesize }) {
 
       <div className="results-bar">
         <span>
-          <b>{papers.length}</b> kaynak · <b>{selectedCount}</b> seçili
+          <b>{papers.length}</b> mənbə · <b>{selectedCount}</b> seçili
         </span>
         <button className="primary-btn" onClick={onSynthesize}>
           <Icon name="sparkles" size={15} />
-          {selectedCount ? 'Seçilenlerle sentezle' : 'Yöntem öner'}
+          {selectedCount ? 'Seçilənlərlə sintez et' : 'Metod təklif et'}
         </button>
       </div>
 
@@ -666,13 +1011,13 @@ function Research({ papers, setPapers, selected, setSelected, onSynthesize }) {
               <h3>{p.title}</h3>
               <p className="meta">
                 {(p.authors || []).slice(0, 4).join(', ')}
-                {p.authors?.length > 4 ? ' ve diğerleri' : ''}
+                {p.authors?.length > 4 ? ' və başqaları' : ''}
                 <span>·</span>
                 {p.year || 't.y.'}
                 {p.citations != null && (
                   <>
                     <span>·</span>
-                    <b>{p.citations.toLocaleString('tr')}</b> atıf
+                    <b>{p.citations.toLocaleString('az')}</b> istinad
                   </>
                 )}
                 <span className="badge">{p.source}</span>
@@ -685,7 +1030,7 @@ function Research({ papers, setPapers, selected, setSelected, onSynthesize }) {
               )}
             </div>
             {p.url && (
-              <a href={p.url} target="_blank" rel="noreferrer noopener" className="paper-link" title="Kaynağı aç">
+              <a href={p.url} target="_blank" rel="noreferrer noopener" className="paper-link" title="Mənbəni aç">
                 <Icon name="external" size={16} />
               </a>
             )}
@@ -696,8 +1041,8 @@ function Research({ papers, setPapers, selected, setSelected, onSynthesize }) {
             <span className="empty-icon">
               <Icon name="search" size={22} />
             </span>
-            <h3>Araştırmaya hazır</h3>
-            <p>Bir konu arayın; seçtiğiniz makaleler yapay zekânın bağlamına otomatik eklenir.</p>
+            <h3>Tədqiqata hazırsınız</h3>
+            <p>Mövzu axtarın; seçdiyiniz məqalələr süni intellektin kontekstinə avtomatik əlavə olunur.</p>
           </div>
         )}
       </div>
@@ -759,8 +1104,8 @@ function Files({ docs, setDocs }) {
         <span className="drop-icon">
           <Icon name={reading ? 'loader' : 'upload'} size={24} />
         </span>
-        <h2>{reading ? 'Belgeler okunuyor…' : 'Belgelerinizi sürükleyin'}</h2>
-        <p>veya dosya seçmek için tıklayın</p>
+        <h2>{reading ? 'Sənədlər oxunur…' : 'Sənədlərinizi sürüşdürün'}</h2>
+        <p>və ya fayl seçmək üçün klikləyin</p>
         <span className="file-types">PDF · TXT · MD · CSV · BIB · TEX</span>
       </section>
 
@@ -772,8 +1117,8 @@ function Files({ docs, setDocs }) {
 
       <div className="section-head docs-head">
         <div>
-          <h2>Kütüphane</h2>
-          <p>{docs.length} belge · yapay zekâ bağlamına ekleniyor</p>
+          <h2>Kitabxana</h2>
+          <p>{docs.length} sənəd · süni intellekt kontekstinə əlavə olunur</p>
         </div>
       </div>
 
@@ -785,19 +1130,19 @@ function Files({ docs, setDocs }) {
             </span>
             <div className="doc-meta">
               <strong>{d.name}</strong>
-              <span>{d.text.length.toLocaleString('tr')} karakter okundu</span>
+              <span>{d.text.length.toLocaleString('az')} simvol oxundu</span>
             </div>
             <div className="doc-actions">
               <button
                 onClick={() => downloadText(d.name.replace(/\.pdf$/i, '.txt'), d.text, 'text/plain')}
-                title="Metni indir"
+                title="Metni yüklə"
               >
                 <Icon name="download" size={15} />
               </button>
               <button
                 className="danger"
                 onClick={() => setDocs((ds) => ds.filter((_, j) => j !== i))}
-                title="Kaldır"
+                title="Sil"
               >
                 <Icon name="trash" size={15} />
               </button>
@@ -806,7 +1151,7 @@ function Files({ docs, setDocs }) {
         ))}
         {!docs.length && (
           <div className="empty-panel compact">
-            <p>Henüz belge yok. Bir PDF yükleyerek başlayın — metin tarayıcınızda okunur.</p>
+            <p>Hələ sənəd yoxdur. PDF yükləyərək başlayın — mətn brauzerinizdə oxunur.</p>
           </div>
         )}
       </div>
@@ -818,7 +1163,7 @@ function Settings({ online }) {
   const [cleared, setCleared] = useState(false)
 
   function clearAll() {
-    if (!confirm('Tüm yerel sohbet ve veriler silinsin mi?')) return
+    if (!confirm('Bütün yerli söhbət və məlumatlar silinsin?')) return
     localStorage.clear()
     setCleared(true)
     setTimeout(() => location.reload(), 700)
@@ -830,11 +1175,11 @@ function Settings({ online }) {
         <div className="status-head">
           <span className={`big-status ${online === false ? 'bad' : ''}`} />
           <div>
-            <h2>{online === false ? 'Yapay zekâ çevrimdışı' : 'Yapay zekâ çevrimiçi'}</h2>
+            <h2>{online === false ? 'Süni intellekt oflayn' : 'Süni intellekt onlayn'}</h2>
             <p>
               {online === false
-                ? 'Sunucu tarafında GEMINI_API_KEY tanımlı değil.'
-                : `ARKADİA, ${MODEL_LABEL} modeliyle sunucu üzerinden güvenli biçimde çalışıyor.`}
+                ? 'Server tərəfində GEMINI_API_KEY təyin olunmayıb.'
+                : `ARKADİA, ${MODEL_LABEL} modeli ilə server üzərindən təhlükəsiz işləyir.`}
             </p>
           </div>
         </div>
@@ -844,43 +1189,45 @@ function Settings({ online }) {
             <strong>{MODEL_LABEL}</strong>
           </div>
           <div>
-            <span>Anahtar konumu</span>
-            <strong>Sunucu (Vercel)</strong>
+            <span>Açarın yeri</span>
+            <strong>Server (Vercel)</strong>
           </div>
           <div>
-            <span>Veri saklama</span>
-            <strong>Yalnızca tarayıcı</strong>
+            <span>Məlumat saxlama</span>
+            <strong>Yalnız brauzerdə</strong>
           </div>
         </div>
       </section>
 
       <section className="settings-card">
-        <h2>Nasıl çalışır?</h2>
+        <h2>Necə işləyir?</h2>
         <ol className="steps">
           <li>
-            <b>Araştırma</b> sekmesinden konunuzu arayın ve güvenilir kaynakları seçin.
+            <b>Tədqiqat</b> bölməsindən mövzunuzu axtarın və etibarlı mənbələri seçin.
           </li>
           <li>
-            Kendi PDF&apos;lerinizi <b>Kütüphane</b>&apos;ye yükleyin; metin cihazınızda çıkarılır.
+            Öz PDF-lərinizi <b>Kitabxana</b>-ya yükləyin; mətn cihazınızda çıxarılır.
           </li>
           <li>
-            <b>Stüdyo</b>&apos;da bölüm yazdırın, analiz isteyin, kaynakça hazırlayın.
+            <b>Studiya</b>-da bölmə yazdırın, təhlil istəyin, biblioqrafiya hazırlayın.
           </li>
-          <li>Yanıtları Markdown olarak indirin ve yayın sürecinize taşıyın.</li>
+          <li>
+            <b>Vizual</b> studiyasında infoqrafik və afiş yaradın, hər şeyi PDF kimi yükləyin.
+          </li>
         </ol>
       </section>
 
       <section className="settings-card">
-        <h2>Gizlilik</h2>
+        <h2>Məxfilik</h2>
         <p className="privacy">
-          API anahtarı tarayıcıya hiçbir zaman gönderilmez; yalnızca Vercel sunucusundaki ortam
-          değişkeninde saklanır. Sohbet geçmişi ve yüklediğiniz dosyalar cihazınızdan çıkmaz;
-          yalnızca yanıt üretilirken seçtiğiniz bağlam modele iletilir.
+          API açarı brauzerə heç vaxt göndərilmir; yalnız Vercel serverindəki mühit dəyişənində saxlanılır.
+          Söhbət tarixçəsi və yüklədiyiniz fayllar cihazınızdan çıxmır; yalnız cavab yaradılarkən seçdiyiniz
+          kontekst modelə ötürülür.
         </p>
         <button className="danger-btn" onClick={clearAll}>
-          <Icon name="trash" size={15} /> Yerel verileri temizle
+          <Icon name="trash" size={15} /> Yerli məlumatları təmizlə
         </button>
-        {cleared && <span className="ok">Temizlendi…</span>}
+        {cleared && <span className="ok">Təmizləndi…</span>}
       </section>
     </div>
   )
@@ -910,6 +1257,31 @@ const ICONS = {
     <>
       <circle cx="12" cy="12" r="3" />
       <path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 01-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 01-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 012.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 012.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <circle cx="8.5" cy="9.5" r="1.6" />
+      <path d="M21 15l-5-5L6 20" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </>
+  ),
+  palette: (
+    <>
+      <path d="M12 3a9 9 0 100 18h1.5a2.5 2.5 0 000-5H13a2 2 0 010-4h3.5A4.5 4.5 0 0021 7.5C21 5 17 3 12 3z" />
+      <circle cx="7.5" cy="10" r="1" />
+      <circle cx="10" cy="6.5" r="1" />
+      <circle cx="15" cy="6.5" r="1" />
+    </>
+  ),
+  code: (
+    <>
+      <path d="M8 6l-5 6 5 6M16 6l5 6-5 6" />
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
